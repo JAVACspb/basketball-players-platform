@@ -1,0 +1,8 @@
+sonar.projectKey=backend-go
+sonar.projectName=Backend Go
+sonar.projectVersion=1.0
+sonar.sources=.
+sonar.tests=.
+sonar.sourceEncoding=UTF-8
+sonar.go.coverage.reportPaths=coverage.out
+sonar.exclusions=**/*_test.go,**/gen/**,**/vendor/**

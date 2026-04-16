@@ -1,0 +1,127 @@
+name: Telegram Bot CI
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'telegram-bot/**'
+      - '.github/workflows/telegram-bot-ci.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'telegram-bot/**'
+      - '.github/workflows/telegram-bot-ci.yml'
+
+env:
+  REGISTRY: cr.yandex
+  IMAGE_NAME: telegram-bot
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Go
+        uses: actions/setup-go@v4
+        with:
+          go-version: '1.25'
+          cache: true
+
+      - name: Install dependencies
+        working-directory: ./telegram-bot
+        run: go mod download
+
+      - name: Build
+        working-directory: ./telegram-bot
+        run: go build -v ./...
+
+  docker:
+    name: Build and Push Docker Image
+    runs-on: ubuntu-latest
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Yandex Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: json_key
+          password: ${{ secrets.YC_REGISTRY_KEY }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v5
+        with:
+          context: ./telegram-bot
+          push: true
+          tags: ${{ env.REGISTRY }}/${{ secrets.YC_REGISTRY_ID }}/${{ env.IMAGE_NAME }}:latest
+          provenance: false
+          sbom: false
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Image pushed
+        run: |
+          echo "Image pushed to registry"
+
+  deploy:
+    name: Deploy to Kubernetes
+    runs-on: ubuntu-latest
+    needs: docker
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v3
+
+      - name: Install YC CLI
+        run: |
+          curl -sSL https://storage.yandexcloud.net/yandexcloud-yc/install.sh | bash
+          echo "$HOME/yandex-cloud/bin" >> $GITHUB_PATH
+
+      - name: Configure YC CLI
+        env:
+          YC_KEY: ${{ secrets.YC_REGISTRY_KEY }}
+        run: |
+          mkdir -p $HOME/.config/yandex-cloud
+          python3 -c "import json, os; json.dump(json.loads(os.environ['YC_KEY']), open('$HOME/.config/yandex-cloud/key.json', 'w'), indent=2)"
+          yc config set service-account-key $HOME/.config/yandex-cloud/key.json
+
+      - name: Get K8s credentials
+        run: |
+          yc managed-kubernetes cluster get-credentials devops-k8s --external --folder-id b1gkb8uc68g0tpe8ef20
+
+      - name: Deploy telegram bot
+        run: |
+          kubectl apply --validate=false -f k8s/telegram-bot/secret.yaml
+          kubectl apply --validate=false -f k8s/telegram-bot/deployment.yaml
+          kubectl apply --validate=false -f k8s/telegram-bot/service.yaml
+          kubectl apply --validate=false -f k8s/telegram-bot/ingress.yaml
+
+      - name: Wait for telegram bot rollout
+        run: |
+          kubectl rollout status deployment/telegram-bot -n default --timeout=5m || (kubectl get pods -l app=telegram-bot && kubectl describe pods -l app=telegram-bot && exit 1)
+
+      - name: Get ingress IP
+        run: |
+          INGRESS_IP=$(kubectl get svc -n ingress-nginx ingress-nginx-controller -o jsonpath='{.status.loadBalancer.ingress[0].ip}')
+          echo "Telegram Bot Webhook URL: http://${INGRESS_IP}/telegram-bot/webhook"
+          echo "Set this URL in Telegram Bot API: https://api.telegram.org/bot<YOUR_BOT_TOKEN>/setWebhook?url=http://${INGRESS_IP}/telegram-bot/webhook"
+
+      - name: Verify deployment
+        run: |
+          kubectl get pods -l app=telegram-bot
+          kubectl get svc telegram-bot
+

@@ -1,0 +1,7 @@
+mode: set
+backend/internal/usecase/player.go:13.48,17.2 1 1
+backend/internal/usecase/player.go:21.101,23.2 1 1
+backend/internal/usecase/player.go:25.76,27.2 1 1
+backend/internal/usecase/player.go:29.88,31.2 1 1
+backend/internal/usecase/player.go:33.106,35.2 1 1
+backend/internal/usecase/player.go:37.117,39.2 1 1

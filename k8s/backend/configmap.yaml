@@ -1,0 +1,12 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: backend-config
+  namespace: default
+data:
+  HTTP_HOST: "0.0.0.0"
+  HTTP_PORT: "8080"
+  METRICS_HOST: "0.0.0.0"
+  METRICS_PORT: "8081"
+  POSTGRES_URL: "postgres://basketball:basketball123@postgres:5432/basketball_db?sslmode=disable"
+

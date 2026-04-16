@@ -1,0 +1,10 @@
+mode: set
+backend/internal/metrics/metrics.go:38.89,43.2 3 1
+backend/internal/metrics/metrics.go:45.49,47.2 1 1
+backend/internal/metrics/metrics.go:49.49,51.2 1 1
+backend/internal/metrics/middleware.go:10.62,11.46 1 1
+backend/internal/metrics/middleware.go:11.46,12.72 1 1
+backend/internal/metrics/middleware.go:12.72,17.26 4 1
+backend/internal/metrics/middleware.go:17.26,19.5 1 1
+backend/internal/metrics/middleware.go:21.4,29.75 6 1
+backend/internal/metrics/middleware.go:39.49,42.2 2 1

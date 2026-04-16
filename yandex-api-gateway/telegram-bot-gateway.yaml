@@ -1,0 +1,15 @@
+openapi: 3.0.0
+info:
+  title: Telegram Bot API Gateway
+  version: 1.0.0
+paths:
+  /webhook:
+    post:
+      x-yc-apigateway-integration:
+        type: http
+        url: http://telegram-bot.default.svc.cluster.local:80/webhook
+        method: POST
+      responses:
+        '200':
+          description: Success
+
